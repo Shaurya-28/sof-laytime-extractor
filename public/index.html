@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>SoF Event Extractor – Laytime Intelligence</title>
+	<style>
+		body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,'Helvetica Neue',Arial;line-height:1.4;margin:0;padding:24px;background:#0b1020;color:#e8ecf1}
+		.container{max-width:1100px;margin:0 auto}
+		.card{background:#121936;border:1px solid #1f2a4a;border-radius:12px;padding:20px;margin-bottom:16px}
+		.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+		input[type=file], textarea{border:1px dashed #2c3b66;border-radius:10px;padding:14px;background:#0d1530;color:#cfe1ff;width:100%}
+		textarea{min-height:140px}
+		button{background:#2f6bff;color:white;border:none;border-radius:10px;padding:12px 16px;cursor:pointer}
+		button.secondary{background:#20305f}
+		button.ghost{background:transparent;border:1px solid #2c3b66}
+		table{width:100%;border-collapse:separate;border-spacing:0 6px}
+		th,td{padding:10px 12px;text-align:left}
+		th{color:#a8b3cf;font-weight:600}
+		tr{background:#0e1735}
+		.badge{background:#20305f;color:#b9c8ff;border-radius:999px;padding:4px 10px;font-size:12px}
+		footer{opacity:.7;font-size:12px;margin-top:24px}
+	</style>
+</head>
+<body>
+	<div class="container">
+		<h1>SoF Event Extractor – Laytime Intelligence</h1>
+		<p>Upload SoF PDF/DOCX or paste text. Extract events with start/end times and export JSON/CSV.</p>
+		<div class="card">
+			<div class="row">
+				<input id="file" type="file" accept=".pdf,.doc,.docx" />
+				<button id="btnUpload">Extract File</button>
+				<button id="btnDownloadJson" class="secondary">Download JSON</button>
+				<button id="btnDownloadCsv" class="secondary">Download CSV</button>
+				<button id="btnTogglePaste" class="ghost">Paste Text Mode</button>
+			</div>
+		</div>
+		<div id="pasteCard" class="card" style="display:none">
+			<textarea id="pasteArea" placeholder="Paste Statement of Facts text here..."></textarea>
+			<div class="row" style="margin-top:10px">
+				<button id="btnParseText">Parse Text</button>
+			</div>
+		</div>
+		<div id="warnings" class="card" style="display:none"></div>
+		<div class="card">
+			<h3>Extracted Events</h3>
+			<table>
+				<thead>
+					<tr>
+						<th>Event</th>
+						<th>Start</th>
+						<th>End</th>
+						<th>Source Line</th>
+					</tr>
+				</thead>
+				<tbody id="tbody"></tbody>
+			</table>
+		</div>
+		<div id="unmatchedCard" class="card" style="display:none">
+			<h3>Unmatched Lines</h3>
+			<div id="unmatched"></div>
+		</div>
+		<footer>Built for hackathon demo. Template-agnostic parsing with NLP heuristics and PDF fallbacks.</footer>
+	</div>
+	<script>
+		let lastData = { events: [], warnings: [], unmatched: [] }
+		function render(data){
+			lastData = data
+			const tb = document.getElementById('tbody')
+			tb.innerHTML = ''
+			for(const e of data.events){
+				const tr = document.createElement('tr')
+				tr.innerHTML = `<td>${e.name || ''}</td><td>${e.start || ''}</td><td>${e.end || ''}</td><td><span class=\"badge\">${(e.source||'').slice(0,120)}</span></td>`
+				tb.appendChild(tr)
+			}
+			const w = document.getElementById('warnings')
+			if(data.warnings && data.warnings.length){
+				w.style.display = ''
+				w.textContent = data.warnings.join(' | ')
+			} else { w.style.display = 'none' }
+			const u = document.getElementById('unmatched')
+			const uc = document.getElementById('unmatchedCard')
+			u.innerHTML = ''
+			if(data.unmatched && data.unmatched.length){
+				uc.style.display = ''
+				for(const line of data.unmatched){
+					const div = document.createElement('div')
+					div.className = 'badge'
+					div.style.display = 'inline-block'
+					div.style.margin = '4px'
+					div.textContent = line.slice(0,160)
+					u.appendChild(div)
+				}
+			} else { uc.style.display = 'none' }
+		}
+		document.getElementById('btnUpload').onclick = async () => {
+			const file = document.getElementById('file').files[0]
+			if(!file){ alert('Please select a PDF/DOCX file'); return }
+			const fd = new FormData(); fd.append('file', file)
+			const res = await fetch('/api/upload', { method:'POST', body: fd })
+			const data = await res.json()
+			render(data)
+		}
+		document.getElementById('btnParseText').onclick = async () => {
+			const text = document.getElementById('pasteArea').value
+			if(!text.trim()){ alert('Paste some text'); return }
+			const res = await fetch('/api/parse-text', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ text }) })
+			const data = await res.json()
+			render(data)
+		}
+		document.getElementById('btnTogglePaste').onclick = () => {
+			const el = document.getElementById('pasteCard')
+			el.style.display = el.style.display ? '' : 'none'
+		}
+		document.getElementById('btnDownloadJson').onclick = () => {
+			const blob = new Blob([JSON.stringify(lastData.events, null, 2)], { type: 'application/json' })
+			const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'events.json'; a.click()
+		}
+		document.getElementById('btnDownloadCsv').onclick = () => {
+			const header = 'name,start,end,source\n'
+			const rows = lastData.events.map(e => [e.name||'', e.start||'', e.end||'', (e.source||'').replaceAll('"','""')].map(v => `"${v}"`).join(','))
+			const csv = header + rows.join('\n')
+			const blob = new Blob([csv], { type: 'text/csv' })
+			const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'events.csv'; a.click()
+		}
+	</script>
+</body>
+</html> 
