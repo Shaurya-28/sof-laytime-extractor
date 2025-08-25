@@ -79,19 +79,19 @@ Event object:
 
 ## 🧭 48-Hour Hackathon Plan (Team of 3)
 
-- Teammate A – Extraction & Accuracy
+- Teammate A - Shaurya Anand – Extraction & Accuracy
   - Add robust PDF fallback and OCR for scanned PDFs
   - Enforce date/time normalization and timezone handling
   - Implement rule sets for NOR, pilot on/off, (un)mooring, hose connect/disconnect, cargo start/stop, weather stop/resume
   - Confidence scoring and coverage checks
 
-- Teammate B – UI/UX & Review
+- Teammate B - Mitali Saini – UI/UX & Review
   - Manual review panel (edit/add/remove events)
   - Unmatched-lines triage with promote-to-event
   - Filters, sorting, sticky headers; responsive layout
   - Export improvements (print/PDF report)
 
-- Teammate C – DevOps & Product Polish
+- Teammate C - Manya Maheshwari – DevOps & Product Polish
   - File-size/type validation, timeouts, logging, error banners
   - Batch uploads, progress indicators
   - Deployment (Render/Fly/Heroku) + README polish
@@ -123,4 +123,5 @@ MIT (or your preferred license)
 ## 🙌 Acknowledgements
 - chrono-node for date/time parsing
 - mammoth for DOCX text extraction
+
 - pdf-parse for PDF text extraction 
